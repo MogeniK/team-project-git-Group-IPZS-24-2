@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <title>Хрестики-Нулики з ботом</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    body {
+      background: #1e1e1e;
+      color: #fff;
+      font-family: Arial, sans-serif;
+      text-align: center;
+    }
+    h1 { margin-top: 20px; }
+    #board {
+      width: 300px; margin: 40px auto;
+      display: grid; grid-template-columns: repeat(3, 100px);
+      gap: 5px;
+    }
+    .cell {
+      width: 100px; height: 100px;
+      display: flex; align-items: center; justify-content: center;
+      background: #333; font-size: 2.5em; cursor: pointer;
+      border-radius: 10px; transition: 0.2s;
+    }
+    .cell:hover { background: #444; }
+    #status { font-size: 1.2em; margin: 10px; }
+    button, select {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      background: #3c3c3c;
+      color: white;
+      font-size: 1em;
+    }
+    select { margin-left: 10px; }
+  </style>
+</head>
+<body>
+  <h1>❌ Хрестики-Нулики ⭕</h1>
+
+  <div>
+    <label for="difficulty">Рівень складності:</label>
+    <select id="difficulty">
+      <option value="easy">🟢 Легкий</option>
+      <option value="medium">🟡 Середній</option>
+      <option value="hard" selected>🔴 Складний</option>
+    </select>
+  </div>
+
+  <div id="board"></div>
+  <div id="status"></div>
+  <button id="reset">🔁 Нова гра</button>
+
+  <script>
+    const socket = io();
+    const boardEl = document.getElementById("board");
+    const statusEl = document.getElementById("status");
+    const resetBtn = document.getElementById("reset");
+    const difficultySelect = document.getElementById("difficulty");
+
+    for (let i = 0; i < 9; i++) {
+      const cell = document.createElement("div");
+      cell.className = "cell";
+      cell.dataset.index = i;
+      boardEl.appendChild(cell);
+    }
+
+    boardEl.addEventListener("click", (e) => {
+      const i = e.target.dataset.index;
+      if (i) socket.emit("move", Number(i));
+    });
+
+    socket.on("state", ({ board, turn, difficulty }) => {
+      document.querySelectorAll(".cell").forEach((c, i) => (c.textContent = board[i] ?? ""));
+      statusEl.textContent = `Хід: ${turn === "X" ? "гравця" : "бота"} | Рівень: ${
+        difficulty === "easy"
+          ? "🟢 Легкий"
+          : difficulty === "medium"
+          ? "🟡 Середній"
+          : "🔴 Складний"
+      }`;
+    });
+
+    socket.on("end", ({ winner }) => {
+      if (winner) statusEl.textContent = winner === "X" ? "🎉 Ти переміг!" : "🤖 Бот виграв!";
+      else statusEl.textContent = "🤝 Нічия!";
+    });
+
+    resetBtn.addEventListener("click", () => socket.emit("reset"));
+    difficultySelect.addEventListener("change", (e) =>
+      socket.emit("setDifficulty", e.target.value)
+    );
+  </script>
+</body>
+</html>
